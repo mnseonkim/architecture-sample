@@ -12,7 +12,7 @@ class MessageCreate(BaseModel):
 
 class Message(BaseModel):
     content: str
-    role: Literal["assistant"] = "assistant"
+    role: Literal["user", "assistant"]
 
 
 class Conversation(BaseModel):
@@ -24,6 +24,12 @@ class Conversation(BaseModel):
 conversations: dict[str, Conversation] = {}
 
 app = FastAPI()
+
+
+def fake_model(messages: list[Message]) -> Message:
+    """Stand-in for a real model: reads the whole conversation, stores nothing."""
+    last = messages[-1]
+    return Message(content=f"Echo: {last.content} ({len(messages)} messages)", role="assistant")
 
 
 @app.get("/health")
@@ -46,9 +52,15 @@ def get_conversation(conversation_id: str) -> Conversation:
     return conversation
 
 
-@app.post("/messages")
-def create_message(body: MessageCreate) -> Message:
-    return Message(content=f"Echo: {body.content}")
+@app.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
+def create_message(conversation_id: str, body: MessageCreate) -> Message:
+    conversation = conversations.get(conversation_id)
+    if conversation is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+    conversation.messages.append(Message(content=body.content, role="user"))
+    reply = fake_model(conversation.messages)
+    conversation.messages.append(reply)
+    return reply
 
 
 def run() -> None:
