@@ -2,8 +2,10 @@ from typing import Literal
 from uuid import uuid4
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, status
 from pydantic import BaseModel
+
+from lore.errors import ConversationNotFoundError, add_exception_handlers
 
 
 class MessageCreate(BaseModel):
@@ -24,6 +26,7 @@ class Conversation(BaseModel):
 conversations: dict[str, Conversation] = {}
 
 app = FastAPI()
+add_exception_handlers(app)
 
 
 def fake_model(messages: list[Message]) -> Message:
@@ -48,7 +51,7 @@ def create_conversation() -> Conversation:
 def get_conversation(conversation_id: str) -> Conversation:
     conversation = conversations.get(conversation_id)
     if conversation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+        raise ConversationNotFoundError()
     return conversation
 
 
@@ -56,7 +59,7 @@ def get_conversation(conversation_id: str) -> Conversation:
 def create_message(conversation_id: str, body: MessageCreate) -> Message:
     conversation = conversations.get(conversation_id)
     if conversation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+        raise ConversationNotFoundError()
     conversation.messages.append(Message(content=body.content, role="user"))
     reply = fake_model(conversation.messages)
     conversation.messages.append(reply)

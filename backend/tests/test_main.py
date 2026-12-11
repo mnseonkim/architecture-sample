@@ -45,7 +45,7 @@ def test_get_unknown_conversation_returns_404() -> None:
     response = client.get("/conversations/nope")
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "Conversation not found"}
+    assert response.json()["error"]["code"] == "conversation_not_found"
 
 
 def test_send_message_to_unknown_conversation_returns_404() -> None:
@@ -53,7 +53,7 @@ def test_send_message_to_unknown_conversation_returns_404() -> None:
     response = client.post("/conversations/nope/messages", json={"content": "hi"})
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "Conversation not found"}
+    assert response.json()["error"]["code"] == "conversation_not_found"
     assert client.get("/conversations/nope").status_code == 404
 
 
